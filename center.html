@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#102e46">
+<title>Чингис хаан .io — Их Монгол Улсын домог</title>
+<style>
+:root{
+  color-scheme:dark;--ink:#f6e8c4;--gold:#e5b753;--red:#a3392e;
+  --panel:rgba(12,27,34,.92);--line:rgba(229,183,83,.62);
+  font-family:'Noto Sans',system-ui,sans-serif
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#102e46;color:var(--ink)}
+button,input{font:inherit;color:inherit}
+button{
+  background:rgba(31,49,47,.95);border:1px solid var(--line);border-radius:6px;
+  padding:10px 16px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s
+}
+button:hover,button:focus-visible{background:#684530;border-color:#ffe197;outline:none}
+button:active{transform:scale(.97)}
+#game{display:block;width:100vw;height:100dvh;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui button,#ui input,#ui .interactive{pointer-events:auto}
+.hidden{display:none!important}
+.ornate{
+  border:2px solid var(--gold);outline:1px solid rgba(143,52,40,.85);
+  outline-offset:3px;background:var(--panel);box-shadow:0 16px 48px #040d12cc;border-radius:8px
+}
+.topbar{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.status{
+  background:var(--panel);border:1px solid var(--line);padding:10px 12px;
+  border-radius:6px;min-width:190px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px
+}
+.bar{height:6px;background:#293435;margin-top:3px;border:1px solid #625b42;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:#c75440;width:100%;transition:width .1s}
+.bar.stamina i{background:#d7ad47}
+.leaderboard{
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:10px 12px;min-width:205px;font-size:12px
+}
+.leaderboard h3{margin:0 0 6px;font-size:13px;color:var(--gold);display:flex;justify-content:space-between}
+.lb-row{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-bottom:1px solid rgba(229,183,83,.15)}
+.lb-row.me{color:#ffe49c;font-weight:700}
+.minimap{
+  position:absolute;right:12px;bottom:12px;width:150px;height:110px;
+  border:1px solid var(--gold);background:#142c31cc;border-radius:6px
+}
+.killfeed{
+  position:absolute;left:12px;top:125px;display:grid;gap:4px;font-size:12px;pointer-events:none
+}
+.killfeed div{
+  background:rgba(12,27,34,.8);border-left:3px solid var(--gold);padding:4px 8px;border-radius:2px
+}
+.bottomline{
+  position:absolute;left:12px;bottom:12px;background:var(--panel);
+  padding:7px 11px;font-size:12px;border:1px solid var(--line);border-radius:6px
+}
+.modal{
+  position:absolute;inset:0;display:grid;place-items:center;padding:20px;
+  background:#06131acc;pointer-events:auto
+}
+.modalbox{width:min(460px,94vw);padding:26px;text-align:center}
+.eyebrow{color:var(--gold);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.modal h1{margin:0 0 10px;font-size:clamp(26px,5vw,36px);color:#ffe29b;line-height:1.15}
+.modal p{line-height:1.5;font-size:14px;color:#e8d9b5;margin:0 0 16px}
+.join-form{display:grid;gap:10px;margin-top:14px}
+.join-form input{
+  width:100%;padding:12px 14px;border-radius:6px;border:1px solid var(--gold);
+  background:#0d1f26;color:#fff;font-size:15px;text-align:center
+}
+.join-form button{background:#8c3d2c;font-weight:700;font-size:16px;padding:12px}
+.join-form button:hover{background:#a64b37}
+.touch-controls{
+  position:absolute;inset:auto 12px 18px;display:none;
+  justify-content:space-between;align-items:end;pointer-events:none
+}
+.stick{
+  width:118px;height:118px;border:1px solid #e8c87599;border-radius:50%;
+  background:#111c2680;pointer-events:auto;position:relative;touch-action:none
+}
+.stick:after{
+  content:'';position:absolute;width:42px;height:42px;border-radius:50%;
+  background:#bd8e4ccc;left:37px;top:37px
+}
+.touch-buttons{display:grid;grid-template-columns:repeat(3,52px);gap:8px;pointer-events:auto}
+.touch-buttons button{width:52px;height:52px;border-radius:50%;padding:0;background:#172b30df;font-size:11px}
+@media(max-width:700px){
+  .status{min-width:150px;font-size:10px;padding:7px}
+  .leaderboard{min-width:145px;font-size:10px;padding:7px}
+  .minimap{width:106px;height:78px;bottom:148px}
+  .bottomline{display:none}
+  .touch-controls{display:flex}
+}
+@media(hover:none){.touch-controls{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+  <div id="hud" class="hidden">
+    <div class="topbar">
+      <div class="status">
+        <div>Эрүүл мэнд<div class="bar"><i id="hpBar"></i></div></div>
+        <div>Тэнхээ<div class="bar stamina"><i id="stBar"></i></div></div>
+        <div id="scoreText">Нэр төр: 0</div>
+        <div id="killText">Ялалт: 0</div>
+        <div id="regionText">Дэлүүн Болдог</div>
+        <div id="modeText">Явган</div>
+      </div>
+      <div class="leaderboard">
+        <h3><span>Шилдэг баатрууд</span><span>Оноо</span></h3>
+        <div id="lbList"></div>
+      </div>
+    </div>
+    <div class="killfeed" id="killfeed"></div>
+    <canvas class="minimap" id="minimap" width="300" height="220"></canvas>
+    <div class="bottomline">WASD / Сум: хөдлөх · Space / Click: дайрах · Shift: бултах · R: морьтой/явган</div>
+    <div class="touch-controls">
+      <div class="stick" id="stick"></div>
+      <div class="touch-buttons">
+        <button data-action="attack">Дайрах</button>
+        <button data-action="dodge">Бултах</button>
+        <button data-action="mount">Морь</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal" class="modal">
+    <div class="modalbox ornate" id="modalbox">
+      <div class="eyebrow">13-р зууны тулаан · .io</div>
+      <h1>Чингис хаан .io</h1>
+      <p>Тал нутгийн алт, мөнгө цуглуулж, өрсөлдөгч баатруудыг ялж, Нэр төрөөрөө тэргүүлээрэй.</p>
+      <div class="join-form">
+        <input id="nameInput" type="text" maxlength="16" placeholder="Баатрын нэрээ бичнэ үү..." value="Тэмүжин">
+        <button id="playBtn">Тулаанд орох</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const WORLD = { w: 2800, h: 2000 };
+const REGIONS = [
+  { name: 'Дэлүүн Болдог', x: 420, y: 400 },
+  { name: 'Онон голын хөндий', x: 1000, y: 580 },
+  { name: 'Бурхан Халдун', x: 880, y: 260 },
+  { name: 'Хэрлэн голын сав', x: 1450, y: 540 },
+  { name: 'Хархорин', x: 2050, y: 920 },
+  { name: 'Говийн их тал', x: 1400, y: 1520 },
+  { name: 'Алтайн нуруу', x: 420, y: 1200 },
+  { name: 'Хангайн нуруу', x: 1850, y: 360 }
+];
+const BOT_NAMES = [
+  'Хасар', 'Жамуха', 'Сүбээдэй', 'Боорчи', 'Зэв', 'Мэргид', 'Таргудай',
+  'Тоорил', 'Мухулай', 'Жэлмэ', 'Татар', 'Найман', 'Хэрэйд', 'Алтан'
+];
+const BOT_COLORS = ['#4a6573', '#7c3c34', '#5a473d', '#435c6d', '#945d30', '#575b40', '#724a3c', '#465c55'];
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const mini = document.getElementById('minimap');
+const mctx = mini.getContext('2d');
+
+const state = {
+  started: false,
+  elapsed: 0,
+  last: 0,
+  keys: {},
+  stickVec: { x: 0, y: 0 },
+  camera: { x: 0, y: 0 },
+  player: null,
+  bots: [],
+  loot: [],
+  decals: [],
+  particles: [],
+  feed: []
+};
+
+function rand(min, max) { return min + Math.random() * (max - min); }
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function initWorld() {
+  state.decals = [];
+  for (let i = 0; i < 420; i++) {
+    state.decals.push({
+      x: rand(0, WORLD.w), y: rand(0, WORLD.h),
+      type: Math.random(), s: rand(0.6, 1.8)
+    });
+  }
+  state.loot = [];
+  for (let i = 0; i < 95; i++) spawnLoot();
+  state.bots = [];
+  for (let i = 0; i < 12; i++) state.bots.push(createBot(i));
+}
+
+function spawnLoot(x, y, value) {
+  const isGold = value ? value >= 20 : Math.random() < 0.2;
+  state.loot.push({
+    x: x ?? rand(60, WORLD.w - 60),
+    y: y ?? rand(60, WORLD.h - 60),
+    value: value ?? (isGold ? 25 : 8),
+    color: isGold ? '#f5cf5e' : '#cfd8dc',
+    r: isGold ? 9 : 6
+  });
+}
+
+function createEntity(name, color, isPlayer = false) {
+  const angle = Math.random() * Math.PI * 2;
+  return {
+    id: isPlayer ? 'me' : Math.random().toString(36).slice(2),
+    name, color, isPlayer,
+    x: rand(160, WORLD.w - 160),
+    y: rand(160, WORLD.h - 160),
+    vx: Math.cos(angle), vy: Math.sin(angle),
+    facing: angle,
+    hp: 100, maxHp: 100,
+    stamina: 100,
+    score: isPlayer ? 10 : Math.floor(rand(10, 65)),
+    kills: 0,
+    horse: false,
+    attackCd: 0,
+    swingTimer: 0,
+    aiTimer: rand(0.5, 2),
+    dead: false
+  };
+}
+
+function createBot(i) {
+  return createEntity(BOT_NAMES[i % BOT_NAMES.length], BOT_COLORS[i % BOT_COLORS.length], false);
+}
+
+function startGame() {
+  const name = (document.getElementById('nameInput').value || 'Тэмүжин').trim().slice(0, 16);
+  state.player = createEntity(name, '#a3392e', true);
+  state.started = true;
+  state.feed = [];
+  if (state.bots.length === 0) initWorld();
+  document.getElementById('modal').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  addFeed(`${name} тал нутагт орж ирлээ!`);
+}
+
+function showGameOver(killerName) {
+  state.started = false;
+  const modal = document.getElementById('modal');
+  const box = document.getElementById('modalbox');
+  box.innerHTML = `
+    <div class="eyebrow">Тулаан дууслаа</div>
+    <h1>Та ялагдлаа</h1>
+    <p><strong>${killerName}</strong> таныг яллаа.<br>Таны Нэр төр: <strong>${Math.floor(state.player.score)}</strong> · Ялалт: <strong>${state.player.kills}</strong></p>
+    <div class="join-form">
+      <input id="nameInput" type="text" maxlength="16" value="${state.player.name}">
+      <button id="playBtn">Дахин тоглох</button>
+    </div>`;
+  modal.classList.remove('hidden');
+  document.getElementById('playBtn').onclick = startGame;
+}
+
+function addFeed(text) {
+  state.feed.unshift({ text, t: 5 });
+  if (state.feed.length > 4) state.feed.pop();
+  renderFeed();
+}
+
+function renderFeed() {
+  document.getElementById('killfeed').innerHTML = state.feed.map(f => `<div>${f.text}</div>`).join('');
+}
+
+function spawnParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = rand(40, 140);
+    state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.25, 0.55), color });
+  }
+}
+
+function doAttack(attacker) {
+  if (attacker.attackCd > 0 || attacker.stamina < 8) return;
+  attacker.attackCd = 0.42;
+  attacker.swingTimer = 0.2;
+  attacker.stamina = Math.max(0, attacker.stamina - 10);
+
+  const reach = 72 + Math.min(20, attacker.score * 0.04);
+  const dmg = 24 + Math.min(18, attacker.score * 0.04);
+  const targets = [state.player, ...state.bots].filter(e => e && !e.dead && e.id !== attacker.id);
+
+  for (const t of targets) {
+    if (dist(attacker, t) <= reach) {
+      t.hp -= dmg;
+      const a = Math.atan2(t.y - attacker.y, t.x - attacker.x);
+      t.x = clamp(t.x + Math.cos(a) * 26, 30, WORLD.w - 30);
+      t.y = clamp(t.y + Math.sin(a) * 26, 30, WORLD.h - 30);
+      spawnParticles(t.x, t.y - 10, '#e0644e', 7);
+
+      if (t.hp <= 0) {
+        t.dead = true;
+        attacker.kills++;
+        const drop = Math.max(20, Math.floor(t.score * 0.5));
+        attacker.score += Math.floor(drop * 0.6);
+        spawnLoot(t.x + rand(-20, 20), t.y + rand(-20, 20), drop);
+        spawnParticles(t.x, t.y, '#f5d274', 14);
+        addFeed(`${attacker.name} ⚔ ${t.name}`);
+
+        if (t.isPlayer) {
+          showGameOver(attacker.name);
+        } else {
+          setTimeout(() => {
+            const idx = state.bots.indexOf(t);
+            if (idx !== -1) state.bots[idx] = createBot(idx);
+          }, 1500);
+        }
+      }
+    }
+  }
+}
+
+function doDodge(e, dx, dy) {
+  if (e.stamina < 18) return;
+  e.stamina -= 18;
+  const len = Math.hypot(dx, dy) || 1;
+  e.x = clamp(e.x + (dx / len) * 95, 30, WORLD.w - 30);
+  e.y = clamp(e.y + (dy / len) * 95, 30, WORLD.h - 30);
+  spawnParticles(e.x, e.y, '#f3dcab', 5);
+}
+
+function updateEntity(e, dt) {
+  if (e.attackCd > 0) e.attackCd -= dt;
+  if (e.swingTimer > 0) e.swingTimer -= dt;
+  if (e.horse) {
+    e.stamina = Math.max(0, e.stamina - dt * 6);
+    if (e.stamina < 2) e.horse = false;
+  } else {
+    e.stamina = Math.min(100, e.stamina + dt * 14);
+  }
+  if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + dt * 1.2);
+
+  for (let i = state.loot.length - 1; i >= 0; i--) {
+    const l = state.loot[i];
+    if (dist(e, l) < 28) {
+      e.score += l.value;
+      e.hp = Math.min(e.maxHp, e.hp + 4);
+      spawnParticles(l.x, l.y, l.color, 4);
+      state.loot.splice(i, 1);
+      if (state.loot.length < 95) spawnLoot();
+    }
+  }
+}
+
+function update(dt) {
+  state.elapsed += dt;
+  for (let i = state.feed.length - 1; i >= 0; i--) {
+    state.feed[i].t -= dt;
+    if (state.feed[i].t <= 0) { state.feed.splice(i, 1); renderFeed(); }
+  }
+
+  const p = state.player;
+  if (state.started && p && !p.dead) {
+    let dx = (state.keys.d || state.keys.arrowright ? 1 : 0) - (state.keys.a || state.keys.arrowleft ? 1 : 0) + state.stickVec.x;
+    let dy = (state.keys.s || state.keys.arrowdown ? 1 : 0) - (state.keys.w || state.keys.arrowup ? 1 : 0) + state.stickVec.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0.1) {
+      const speed = (p.horse ? 275 : 175);
+      p.x = clamp(p.x + (dx / Math.max(1, len)) * speed * dt, 30, WORLD.w - 30);
+      p.y = clamp(p.y + (dy / Math.max(1, len)) * speed * dt, 30, WORLD.h - 30);
+      p.facing = Math.atan2(dy, dx);
+    }
+    updateEntity(p, dt);
+    state.camera.x = clamp(p.x - innerWidth / 2, 0, Math.max(0, WORLD.w - innerWidth));
+    state.camera.y = clamp(p.y - innerHeight / 2, 0, Math.max(0, WORLD.h - innerHeight));
+  }
+
+  const everyone = [p, ...state.bots].filter(Boolean);
+  for (const b of state.bots) {
+    if (b.dead) continue;
+    b.aiTimer -= dt;
+    let target = null, bestD = 320;
+    for (const o of everyone) {
+      if (o.dead || o.id === b.id) continue;
+      const d = dist(b, o);
+      if (d < bestD) { bestD = d; target = o; }
+    }
+    if (target) {
+      const a = Math.atan2(target.y - b.y, target.x - b.x);
+      b.facing = a;
+      b.vx = Math.cos(a); b.vy = Math.sin(a);
+      if (bestD < 68) doAttack(b);
+    } else if (b.aiTimer <= 0) {
+      b.aiTimer = rand(1.2, 3.2);
+      const a = Math.random() * Math.PI * 2;
+      b.vx = Math.cos(a); b.vy = Math.sin(a);
+      b.facing = a;
+    }
+    const speed = b.horse ? 210 : 135;
+    b.x = clamp(b.x + b.vx * speed * dt, 35, WORLD.w - 35);
+    b.y = clamp(b.y + b.vy * speed * dt, 35, WORLD.h - 35);
+    updateEntity(b, dt);
+  }
+
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+
+  if (state.started && p) updateHUD(p);
+}
+
+function updateHUD(p) {
+  document.getElementById('hpBar').style.width = `${clamp(p.hp, 0, 100)}%`;
+  document.getElementById('stBar').style.width = `${clamp(p.stamina, 0, 100)}%`;
+  document.getElementById('scoreText').textContent = `Нэр төр: ${Math.floor(p.score)}`;
+  document.getElementById('killText').textContent = `Ялалт: ${p.kills}`;
+  document.getElementById('modeText').textContent = p.horse ? 'Морьтой' : 'Явган';
+
+  let bestR = REGIONS[0], minD = Infinity;
+  for (const r of REGIONS) {
+    const d = Math.hypot(p.x - r.x, p.y - r.y);
+    if (d < minD) { minD = d; bestR = r; }
+  }
+  document.getElementById('regionText').textContent = bestR.name;
+
+  const list = [p, ...state.bots].filter(e => e && !e.dead).sort((a, b) => b.score - a.score).slice(0, 6);
+  document.getElementById('lbList').innerHTML = list.map((e, i) =>
+    `<div class="lb-row ${e.isPlayer ? 'me' : ''}"><span>${i + 1}. ${e.name}</span><span>${Math.floor(e.score)}</span></div>`
+  ).join('');
+
+  mctx.fillStyle = '#9c8647';
+  mctx.fillRect(0, 0, mini.width, mini.height);
+  mctx.strokeStyle = '#4e8b92'; mctx.lineWidth = 6;
+  mctx.beginPath(); mctx.moveTo(0, 55); mctx.bezierCurveTo(85, 35, 130, 110, 300, 80); mctx.stroke();
+
+  for (const b of state.bots) {
+    if (b.dead) continue;
+    mctx.fillStyle = '#332b24';
+    mctx.beginPath(); mctx.arc(b.x / WORLD.w * mini.width, b.y / WORLD.h * mini.height, 3, 0, Math.PI * 2); mctx.fill();
+  }
+  mctx.fillStyle = '#ffe29b';
+  mctx.beginPath(); mctx.arc(p.x / WORLD.w * mini.width, p.y / WORLD.h * mini.height, 5, 0, Math.PI * 2); mctx.fill();
+}
+
+function drawCharacter(e) {
+  const { x, y, color, horse, name, hp, maxHp, isPlayer, swingTimer, facing } = e;
+  if (swingTimer > 0) {
+    ctx.strokeStyle = 'rgba(255,226,155,0.75)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y - 6, 48, facing - 0.9, facing + 0.9);
+    ctx.stroke();
+  }
+  if (horse) {
+    ctx.fillStyle = '#5d4434';
+    ctx.beginPath(); ctx.ellipse(x, y + 6, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath(); ctx.ellipse(x, y + 8, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+  const oy = horse ? -12 : 0;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y - 2 + oy); ctx.lineTo(x - 8, y - 18 + oy);
+  ctx.lineTo(x, y - 23 + oy); ctx.lineTo(x + 8, y - 18 + oy); ctx.lineTo(x + 10, y - 2 + oy);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d4a47b';
+  ctx.beginPath(); ctx.arc(x, y - 25 + oy, 6, 0, Math.PI * 2); ctx.fill();
+
+  if (isPlayer) {
+    ctx.strokeStyle = '#ffe29b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y - 10 + oy, 22, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(x - 18, y - 42 + oy, 36, 4);
+  ctx.fillStyle = isPlayer ? '#7be07b' : '#e0644e';
+  ctx.fillRect(x - 18, y - 42 + oy, 36 * clamp(hp / maxHp, 0, 1), 4);
+
+  ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = isPlayer ? '#ffe29b' : '#f6e8c4';
+  ctx.fillText(name, x, y - 48 + oy);
+}
+
+function render() {
+  const w = innerWidth, h = innerHeight;
+  ctx.fillStyle = '#a8934e';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.translate(-state.camera.x, -state.camera.y);
+
+  ctx.strokeStyle = '#5e99a0'; ctx.lineWidth = 34; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-100, 490); ctx.bezierCurveTo(500, 390, 780, 690, 1200, 530);
+  ctx.bezierCurveTo(1600, 370, 1880, 790, 2900, 640);
+  ctx.stroke();
+
+  for (const d of state.decals) {
+    if (d.x < state.camera.x - 40 || d.x > state.camera.x + w + 40 || d.y < state.camera.y - 40 || d.y > state.camera.y + h + 40) continue;
+    ctx.fillStyle = d.type < 0.65 ? '#c7b061' : '#5f734d';
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.s * 9, d.s * 4, 0.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (const r of REGIONS) {
+    ctx.fillStyle = 'rgba(20,35,30,0.16)';
+    ctx.beginPath(); ctx.ellipse(r.x, r.y, 70, 26, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (const l of state.loot) {
+    ctx.fillStyle = l.color;
+    ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#4e3c16'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  const all = [...state.bots, state.player].filter(e => e && !e.dead).sort((a, b) => a.y - b.y);
+  for (const e of all) drawCharacter(e);
+
+  for (const pt of state.particles) {
+    ctx.globalAlpha = Math.max(0, pt.life * 2);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function loop(t) {
+  const dt = Math.min(0.05, (t - state.last) / 1000 || 0);
+  state.last = t;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', resize);
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  state.keys[k] = true;
+  if (!state.started || !state.player || state.player.dead) return;
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (k === ' ') doAttack(state.player);
+  if (k === 'r') state.player.horse = !state.player.horse;
+  if (k === 'shift') {
+    const dx = (state.keys.d || state.keys.arrowright ? 1 : 0) - (state.keys.a || state.keys.arrowleft ? 1 : 0);
+    const dy = (state.keys.s || state.keys.arrowdown ? 1 : 0) - (state.keys.w || state.keys.arrowup ? 1 : 0);
+    doDodge(state.player, dx || Math.cos(state.player.facing), dy || Math.sin(state.player.facing));
+  }
+});
+window.addEventListener('keyup', e => state.keys[e.key.toLowerCase()] = false);
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && state.started && state.player && !state.player.dead) doAttack(state.player);
+});
+document.getElementById('playBtn').onclick = startGame;
+document.getElementById('ui').addEventListener('click', e => {
+  const b = e.target.closest('[data-action]');
+  if (!b || !state.started || !state.player) return;
+  const a = b.dataset.action;
+  if (a === 'attack') doAttack(state.player);
+  if (a === 'mount') state.player.horse = !state.player.horse;
+  if (a === 'dodge') doDodge(state.player, Math.cos(state.player.facing), Math.sin(state.player.facing));
+});
+
+const stick = document.getElementById('stick');
+let pid = null, sx = 0, sy = 0;
+stick.addEventListener('pointerdown', e => { pid = e.pointerId; stick.setPointerCapture(pid); sx = e.clientX; sy = e.clientY; });
+stick.addEventListener('pointermove', e => {
+  if (pid !== e.pointerId) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy, l = Math.max(1, Math.hypot(dx, dy)), m = Math.min(40, l);
+  state.stickVec = { x: (dx / l) * (m / 40), y: (dy / l) * (m / 40) };
+});
+for (const ev of ['pointerup', 'pointercancel']) {
+  stick.addEventListener(ev, () => { pid = null; state.stickVec = { x: 0, y: 0 }; });
+}
+
+resize();
+initWorld();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
